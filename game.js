@@ -12,7 +12,8 @@ const CW = 800,
 const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth < 800);
 
 if (isTouchDevice) {
-    document.getElementById('touch-controls').style.display = 'block';
+    const touchControls = document.getElementById('touch-controls');
+    if (touchControls) touchControls.style.display = 'block';
 }
 
 // ================================================================
@@ -65,12 +66,36 @@ async function loadAll() {
 }
 
 // ================================================================
-// 4. ФОНОВАЯ МУЗЫКА
+// 4. ИНИЦИАЛИЗАЦИЯ АУДИО (ДЛЯ ТЕЛЕФОНА)
+// ================================================================
+let audioInitialized = false;
+
+function initAudio() {
+    if (audioInitialized) return;
+    audioInitialized = true;
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') {
+            ctx.resume();
+        }
+        console.log('✅ Аудио инициализировано');
+    } catch (e) {
+        console.warn('AudioContext не доступен');
+    }
+}
+
+// Разблокируем звук при первом тапе/клике
+document.addEventListener('touchstart', initAudio, { once: true });
+document.addEventListener('click', initAudio, { once: true });
+
+// ================================================================
+// 5. ФОНОВАЯ МУЗЫКА
 // ================================================================
 let bgMusic = null;
 
 function startBackgroundMusic() {
     if (bgMusic) return;
+    initAudio();
     try {
         bgMusic = new Audio('sounds/background.mp3');
         bgMusic.loop = true;
@@ -90,9 +115,10 @@ function stopBackgroundMusic() {
 }
 
 // ================================================================
-// 5. ЗВУКИ
+// 6. ЗВУКИ
 // ================================================================
 function playSound(src, volume = 0.5, loop = false) {
+    initAudio();
     try {
         const audio = new Audio(src);
         audio.volume = volume;
@@ -136,7 +162,7 @@ function playGlassBreak() {
 }
 
 // ================================================================
-// 6. КОНФИГУРАЦИЯ
+// 7. КОНФИГУРАЦИЯ
 // ================================================================
 const ROOMS = ['Гостиная', 'Кухня', 'Спальня', 'Ванная'];
 
@@ -148,7 +174,7 @@ const walls = [
 ];
 
 // ================================================================
-// 7. ОБЪЕКТЫ
+// 8. ОБЪЕКТЫ
 // ================================================================
 const objectsData = [
     // ===== ГОСТИНАЯ (0) =====
@@ -225,7 +251,7 @@ const objectsData = [
 ];
 
 // ================================================================
-// 8. ДВЕРИ
+// 9. ДВЕРИ
 // ================================================================
 const doorsData = [
     { from: 0, to: 1, x: 61, y: 238, w: 8, h: 40, sx: 715, sy: 238, label: 3 },
@@ -239,7 +265,7 @@ const doorsData = [
 ];
 
 // ================================================================
-// 9. РАЗМЕРЫ
+// 10. РАЗМЕРЫ
 // ================================================================
 const PLAYER_W = 48;
 const PLAYER_H = 92;
@@ -249,7 +275,7 @@ const PANIC_TIME = 20;
 const ESCAPE_TIME = 7;
 
 // ================================================================
-// 10. СОСТОЯНИЕ
+// 11. СОСТОЯНИЕ
 // ================================================================
 let room = 0;
 let player = { x: 710, y: 464, dir: 0 };
@@ -279,7 +305,7 @@ let mirrorTimer = 0;
 const mirrorInterval = 2;
 
 // ================================================================
-// 11. СТОЛКНОВЕНИЯ
+// 12. СТОЛКНОВЕНИЯ
 // ================================================================
 function pointToSegmentDist(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1,
@@ -324,7 +350,7 @@ function canMove(x, y, radius) {
 }
 
 // ================================================================
-// 12. ТОЧКА ВЗАИМОДЕЙСТВИЯ
+// 13. ТОЧКА ВЗАИМОДЕЙСТВИЯ
 // ================================================================
 function getInteractPoint() {
     return { x: player.x, y: player.y - 30 };
@@ -385,7 +411,7 @@ function findTouchingObject(px, py) {
 }
 
 // ================================================================
-// 13. ФОТО
+// 14. ФОТО
 // ================================================================
 function showFullImage(key) {
     fullImageVisible = true;
@@ -413,7 +439,7 @@ function hideFullImage() {
 }
 
 // ================================================================
-// 14. ЗЕРКАЛО
+// 15. ЗЕРКАЛО
 // ================================================================
 function startMirrorAnimation() {
     if (mirrorAnimating) return;
@@ -463,7 +489,7 @@ function updateMirrorAnimation(deltaTime) {
 }
 
 // ================================================================
-// 15. ПРОВЕРКА ЗАПОЛНЕННОСТИ ИНВЕНТАРЯ
+// 16. ПРОВЕРКА ЗАПОЛНЕННОСТИ ИНВЕНТАРЯ
 // ================================================================
 function checkInventoryFull() {
     if (inventory.length < MAX_INV) return false;
@@ -492,7 +518,7 @@ function checkInventoryFull() {
 }
 
 // ================================================================
-// 16. ФИНАЛЬНЫЙ ЭКРАН
+// 17. ФИНАЛЬНЫЙ ЭКРАН
 // ================================================================
 function showFinalScreen(imageKey) {
     gameOver = true;
@@ -549,7 +575,7 @@ function showFinalScreen(imageKey) {
 }
 
 // ================================================================
-// 17. ВОЗВРАТ В ГЛАВНОЕ МЕНЮ
+// 18. ВОЗВРАТ В ГЛАВНОЕ МЕНЮ
 // ================================================================
 function goToMainMenu() {
     gameStarted = false;
@@ -580,7 +606,7 @@ function goToMainMenu() {
 }
 
 // ================================================================
-// 18. UI
+// 19. UI
 // ================================================================
 const dOverlay = document.getElementById('dialog');
 const dTitle = document.getElementById('d-title');
@@ -649,7 +675,7 @@ function updateInventory() {
 }
 
 // ================================================================
-// 19. ВЗАИМОДЕЙСТВИЕ
+// 20. ВЗАИМОДЕЙСТВИЕ
 // ================================================================
 function interact() {
     if (dialogActive || isPaused || gameOver) return;
@@ -726,9 +752,12 @@ function interact() {
 }
 
 // ================================================================
-// 20. КЛИК / ТАП
+// 21. КЛИК / ТАП (С ПОДДЕРЖКОЙ ТЕЛЕФОНА)
 // ================================================================
 function handleTap(e) {
+    // Игнорируем клики по кнопкам меню и другим UI-элементам
+    if (e.target.closest('#btn-play')) return;
+    if (e.target.closest('#btn-exit')) return;
     if (e.target.closest('#choice')) return;
     if (e.target.closest('#pause-menu')) return;
     if (e.target.closest('#menu')) return;
@@ -793,7 +822,7 @@ document.addEventListener('touchstart', (e) => {
 }, { passive: true });
 
 // ================================================================
-// 21. ЗАПУСК ИГРЫ
+// 22. ЗАПУСК ИГРЫ
 // ================================================================
 function startGame() {
     gameStarted = true;
@@ -818,7 +847,7 @@ function startGame() {
 }
 
 // ================================================================
-// 22. ТЕЛЕФОННЫЕ КНОПКИ
+// 23. ТЕЛЕФОННЫЕ КНОПКИ
 // ================================================================
 if (isTouchDevice) {
     const touchKeys = {};
@@ -864,7 +893,7 @@ if (isTouchDevice) {
 }
 
 // ================================================================
-// 23. КЛАВИАТУРА
+// 24. КЛАВИАТУРА
 // ================================================================
 const keys = {};
 
@@ -899,7 +928,7 @@ document.addEventListener('keyup', (e) => {
 });
 
 // ================================================================
-// 24. ПАУЗА
+// 25. ПАУЗА
 // ================================================================
 function togglePause() {
     if (!gameStarted || gameOver) return;
@@ -949,7 +978,7 @@ document.getElementById('pause-exit').addEventListener('click', () => {
 });
 
 // ================================================================
-// 25. ДВИЖЕНИЕ
+// 26. ДВИЖЕНИЕ
 // ================================================================
 function movePlayer() {
     if (dialogActive || isPaused || gameOver || !gameStarted || mirrorAnimating) return;
@@ -1002,7 +1031,7 @@ function movePlayer() {
 }
 
 // ================================================================
-// 26. ОТРИСОВКА
+// 27. ОТРИСОВКА
 // ================================================================
 function render() {
     ctx.clearRect(0, 0, CW, CH);
@@ -1096,25 +1125,35 @@ function render() {
 }
 
 // ================================================================
-// 27. МЕНЮ
+// 28. МЕНЮ (С ПОДДЕРЖКОЙ ТЕЛЕФОНА)
 // ================================================================
-document.getElementById('btn-play').addEventListener('click', () => {
+function startGameHandler(e) {
+    e.preventDefault();
+    initAudio();
     document.getElementById('menu').style.display = 'none';
     introDialogActive = true;
     showDialog(
         '🕵️ СБОРЩИК УЛИК',
         'Управление:\nWASD / ЦФЫВ — ходьба\nE / У — взаимодействие\nЛКМ / тап — продолжить\n\n"Я найду в его доме улики,\nи он поплатится за убийство"'
     );
-});
+}
 
-document.getElementById('btn-exit').addEventListener('click', () => {
+const playBtn = document.getElementById('btn-play');
+playBtn.addEventListener('click', startGameHandler);
+playBtn.addEventListener('touchstart', startGameHandler, { passive: false });
+
+const exitBtn = document.getElementById('btn-exit');
+function exitHandler(e) {
+    e.preventDefault();
     if (confirm('Выйти из игры?')) {
         window.close();
     }
-});
+}
+exitBtn.addEventListener('click', exitHandler);
+exitBtn.addEventListener('touchstart', exitHandler, { passive: false });
 
 // ================================================================
-// 28. ЗАПУСК
+// 29. ЗАПУСК
 // ================================================================
 let lastTime = 0;
 
